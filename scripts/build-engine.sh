@@ -219,7 +219,7 @@ if ! is_done wine; then
       --disable-tests \
       --enable-archs=i386,x86_64 \
       --with-mingw \
-      --with-coreaudio --with-freetype --with-gnutls --with-vulkan --with-opengl \
+      --with-coreaudio --with-freetype --with-gnutls --with-vulkan --without-opengl \
       --without-x --without-wayland --without-alsa --without-pulse --without-oss \
       --without-sane --without-usb --without-v4l2 --without-pcap --without-capi \
       --without-opencl --without-cups --without-dbus --without-gphoto --without-gssapi \
