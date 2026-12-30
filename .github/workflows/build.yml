@@ -29,9 +29,9 @@ jobs:
           /usr/bin/arch -x86_64 /usr/bin/true && echo "rosetta ok"
 
       # Intel 機器上 Homebrew 沒有現成的 mingw，要從原始碼編 30 分鐘，所以存起來
-      - name: 工具快取
+      - name: 工具快取（取回）
         id: toolcache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             /usr/local/Cellar/mingw-w64
@@ -49,17 +49,55 @@ jobs:
           done
           brew install -q bison mingw-w64 pkgconf
 
-      - name: 下載快取
-        uses: actions/cache@v4
+      - name: 工具快取（存起來）
+        if: steps.toolcache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
         with:
-          path: ${{ runner.temp }}/mgw/work/downloads
-          key: downloads-${{ hashFiles('build/versions.env') }}
+          path: |
+            /usr/local/Cellar/mingw-w64
+            /usr/local/Cellar/gmp
+            /usr/local/Cellar/isl
+            /usr/local/Cellar/mpfr
+            /usr/local/Cellar/libmpc
+            /usr/local/Cellar/zstd
+          key: brewtools-${{ inputs.runner || 'macos-26' }}-v1
+
+      # 做完的步驟（依賴、原始碼、編好的 Wine）存起來，失敗重跑時不用再編一小時
+      - name: 進度快取（取回）
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/mgw/work/downloads
+            ${{ runner.temp }}/mgw/work/deps-x86_64
+            ${{ runner.temp }}/mgw/work/src
+            ${{ runner.temp }}/mgw/work/stage
+            ${{ runner.temp }}/mgw/work/payload
+            ${{ runner.temp }}/mgw/work/.done-*
+            ${{ runner.temp }}/mgw/out/build-info.txt.sources.keep
+          key: work-${{ inputs.runner || 'macos-26' }}-${{ hashFiles('build/versions.env', 'build/distversion.h', 'patches/**') }}-${{ github.run_id }}
+          restore-keys: work-${{ inputs.runner || 'macos-26' }}-${{ hashFiles('build/versions.env', 'build/distversion.h', 'patches/**') }}-
 
       - name: 編譯
         env:
           BASE: ${{ runner.temp }}/mgw
           ENGINE_REV: ${{ github.run_number }}
         run: bash scripts/build-engine.sh
+
+      - name: 進度快取（存起來）
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/mgw/work/downloads
+            ${{ runner.temp }}/mgw/work/deps-x86_64
+            ${{ runner.temp }}/mgw/work/src
+            ${{ runner.temp }}/mgw/work/stage
+            ${{ runner.temp }}/mgw/work/payload
+            ${{ runner.temp }}/mgw/work/.done-*
+            ${{ runner.temp }}/mgw/out/build-info.txt.sources.keep
+          key: work-${{ inputs.runner || 'macos-26' }}-${{ hashFiles('build/versions.env', 'build/distversion.h', 'patches/**') }}-${{ github.run_id }}
 
       - name: 失敗時保留紀錄
         if: failure()

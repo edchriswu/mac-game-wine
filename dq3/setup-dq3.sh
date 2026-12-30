@@ -13,7 +13,7 @@ case "$eng" in
 esac
 pgrep -xq Whisky && die "Whisky 還開著：先按 ⌘Q 關掉，再跑一次"
 
-say "1/4 建 bottle「$BOTTLE_NAME」"
+say "1/4 建 bottle「${BOTTLE_NAME}」"
 if B="$(find_bottle)"; then
   ok "已經有了：$B"
 else

@@ -73,7 +73,7 @@ fetch() {
   local got
   got="$(shasum -a 256 "$path" | cut -d' ' -f1)"
   if [ -n "$want" ] && [ "$got" != "$want" ]; then
-    die "$file 的 sha256 對不上：拿到 $got，應該是 $want"
+    die "$file 的 sha256 對不上：拿到 ${got}，應該是 $want"
   fi
   echo "$file sha256=$got" >> "$INFO.sources"
 }
@@ -92,7 +92,7 @@ BISON_BIN="$("$BREW" --prefix bison 2>/dev/null)/bin"
 [ -x "$BISON_BIN/bison" ] || die "缺 bison：brew install bison mingw-w64 pkgconf"
 export PATH="$BISON_BIN:$("$BREW" --prefix)/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 for t in x86_64-w64-mingw32-gcc i686-w64-mingw32-gcc pkg-config flex; do
-  command -v "$t" >/dev/null || die "缺 $t：brew install bison mingw-w64 pkgconf"
+  command -v "$t" >/dev/null || die "缺 ${t}：brew install bison mingw-w64 pkgconf"
 done
 bison --version | head -1
 x86_64-w64-mingw32-gcc --version | head -1
@@ -266,7 +266,7 @@ if ! is_done payload; then
   ADD="$WINESRC/dlls/appwiz.cpl/addons.c"
   MONO_VER=$(sed -n 's/^#define MONO_VERSION "\(.*\)"/\1/p' "$ADD")
   GECKO_VER=$(sed -n 's/^#define GECKO_VERSION "\(.*\)"/\1/p' "$ADD")
-  echo "  mono $MONO_VER、gecko $GECKO_VER"
+  echo "  mono ${MONO_VER}、gecko $GECKO_VER"
   case "$MONO_VER" in
     10.4.1) MONO_SHA=a16606ef0724202e6a6848ece6e0cbba64d11e2f11aefe744af1d93c6d9f99bb ;;
     11.2.0) MONO_SHA=c9fb2e2823acf30b000b8806177db0f40751786136dd3f8fb2be7897b1643d06 ;;
