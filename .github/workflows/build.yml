@@ -28,8 +28,26 @@ jobs:
           /usr/sbin/softwareupdate --install-rosetta --agree-to-license || true
           /usr/bin/arch -x86_64 /usr/bin/true && echo "rosetta ok"
 
+      # Intel 機器上 Homebrew 沒有現成的 mingw，要從原始碼編 30 分鐘，所以存起來
+      - name: 工具快取
+        id: toolcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/Cellar/mingw-w64
+            /usr/local/Cellar/gmp
+            /usr/local/Cellar/isl
+            /usr/local/Cellar/mpfr
+            /usr/local/Cellar/libmpc
+            /usr/local/Cellar/zstd
+          key: brewtools-${{ inputs.runner || 'macos-26' }}-v1
+
       - name: 工具
-        run: brew install -q bison mingw-w64 pkgconf
+        run: |
+          for f in gmp isl mpfr libmpc zstd mingw-w64; do
+            [ -d "$(brew --cellar)/$f" ] && brew link --overwrite -q "$f" 2>/dev/null || true
+          done
+          brew install -q bison mingw-w64 pkgconf
 
       - name: 下載快取
         uses: actions/cache@v4
