@@ -1,0 +1,68 @@
+name: 編引擎（CrossOver 26 原始碼 → Whisky 引擎）
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "編好後發布成 Release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rosetta
+        run: |
+          /usr/sbin/softwareupdate --install-rosetta --agree-to-license || true
+          /usr/bin/arch -x86_64 /usr/bin/true && echo "rosetta ok"
+
+      - name: 工具
+        run: brew install -q bison mingw-w64 pkgconf
+
+      - name: 下載快取
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/mgw/work/downloads
+          key: downloads-${{ hashFiles('build/versions.env') }}
+
+      - name: 編譯
+        env:
+          BASE: ${{ runner.temp }}/mgw
+          ENGINE_REV: ${{ github.run_number }}
+        run: bash scripts/build-engine.sh
+
+      - name: 失敗時保留紀錄
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: |
+            ${{ runner.temp }}/mgw/work/logs
+            ${{ runner.temp }}/mgw/work/build-wine/config.log
+
+      - name: 上傳引擎
+        uses: actions/upload-artifact@v4
+        with:
+          name: engine
+          path: |
+            ${{ runner.temp }}/mgw/out/Libraries.tar.gz
+            ${{ runner.temp }}/mgw/out/build-info.txt
+
+      - name: 發布（附上 Wine 原始碼，符合 LGPL）
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          source build/versions.env
+          tag="engine-$ENGINE_MAJOR.$ENGINE_MINOR.${{ github.run_number }}"
+          gh release create "$tag" --title "MacGameWine $tag" \
+            --notes-file "$RUNNER_TEMP/mgw/out/build-info.txt" \
+            "$RUNNER_TEMP/mgw/out/Libraries.tar.gz" \
+            "$RUNNER_TEMP/mgw/work/downloads/crossover-sources-$CX_VERSION.tar.gz"

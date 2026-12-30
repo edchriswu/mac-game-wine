@@ -1,0 +1,4 @@
+out/
+work/
+*.tar.gz
+.DS_Store
