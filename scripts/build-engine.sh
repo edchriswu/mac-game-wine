@@ -372,7 +372,7 @@ find "$W" -type f \( -name '*.dylib' -o -name '*.so' -o -path '*/bin/*' -o -name
 
 # 檢查：不能再有指向編譯機器的絕對路徑
 bad=$(find "$W" -type f \( -name '*.dylib' -o -name '*.so' \) -print0 \
-  | xargs -0 otool -L 2>/dev/null | grep -E "$WORK|/opt/homebrew|/usr/local/" || true)
+  | xargs -0 otool -L 2>/dev/null | grep -E "^[[:space:]]+($WORK|/opt/homebrew|/usr/local/)" || true)
 [ -z "$bad" ] || { echo "$bad" | head; die "還有指向這台機器的路徑，整包搬走會壞"; }
 
 # msync（比較省 CPU 的同步方式）：原始碼有支援才打開
