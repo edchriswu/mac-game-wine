@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "編好後發布成 Release"
+        description: "編好後放進 Release 草稿（只有你看得到）"
         type: boolean
         default: false
       runner:
@@ -123,7 +123,7 @@ jobs:
         run: |
           source build/versions.env
           tag="engine-$ENGINE_MAJOR.$ENGINE_MINOR.${{ github.run_number }}"
-          gh release create "$tag" --title "MacGameWine $tag" \
+          gh release create "$tag" --draft --title "MacGameWine $tag" \
             --notes-file "$RUNNER_TEMP/mgw/out/build-info.txt" \
             "$RUNNER_TEMP/mgw/out/Libraries.tar.gz" \
             "$RUNNER_TEMP/mgw/work/downloads/crossover-sources-$CX_VERSION.tar.gz"
