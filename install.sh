@@ -25,7 +25,7 @@ echo "  ✔ 有 Whisky"
 say "📦 2/4 裝引擎"
 TAR="${1:-}"
 if [ -z "$TAR" ]; then
-  TAR="$(ls -t "$HOME/Downloads"/Libraries*.tar.gz 2>/dev/null | head -1 || true)"
+  TAR="$(ls -t "$HOME/Downloads"/Libraries*.tar* 2>/dev/null | head -1 || true)"
 fi
 if [ -z "$TAR" ] || [ ! -f "$TAR" ]; then
   open "https://github.com/edchriswu/mac-game-wine/releases"

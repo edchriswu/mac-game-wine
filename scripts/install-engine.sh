@@ -37,7 +37,7 @@ TAR="${1:-$HOME/MacGameWine/out/Libraries.tar.gz}"
 say "解開引擎"
 TMP="$(mktemp -d "$APPSUP.install-XXXXXX" 2>/dev/null || mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-tar -xzf "$TAR" -C "$TMP"
+tar -xf "$TAR" -C "$TMP"
 [ -x "$TMP/Libraries/Wine/bin/wine64" ] || die "壓縮檔裡沒有 Wine/bin/wine64"
 [ -f "$TMP/Libraries/WhiskyWineVersion.plist" ] || die "壓縮檔裡沒有版本檔"
 xattr -rc "$TMP/Libraries" 2>/dev/null || true
