@@ -114,7 +114,8 @@ x86_env() {
   export PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig"
   unset PKG_CONFIG_PATH
 }
-HOSTFLAGS="--host=x86_64-apple-darwin --build=aarch64-apple-darwin --prefix=$DEPS --disable-static --enable-shared"
+BUILD_TRIPLE="$(uname -m | sed s/arm64/aarch64/)-apple-darwin"
+HOSTFLAGS="--host=x86_64-apple-darwin --build=$BUILD_TRIPLE --prefix=$DEPS --disable-static --enable-shared"
 
 build_autotools() {   # 名稱 檔案 解開後資料夾 configure參數...
   local name="$1" file="$2" dir="$3"; shift 3
