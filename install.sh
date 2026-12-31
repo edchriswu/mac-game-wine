@@ -16,7 +16,7 @@ source "$HERE/dq3/common.sh"
 if ! WAPP="$(find_whisky_app)"; then
   for a in /Applications/*.app; do
     case "$(defaults read "$a/Contents/Info" CFBundleIdentifier 2>/dev/null)" in
-      com.isaacmarovitz.Whisky) die "你裝的是 2025 年停更的舊版 Whisky（$a）：要換成 frankea 社群版，下載頁：https://github.com/frankea/Whisky/releases/latest" ;;
+      com.isaacmarovitz.Whisky) die "你裝的是 2025 年停更的舊版 Whisky（${a}）：要換成 frankea 社群版，下載頁：https://github.com/frankea/Whisky/releases/latest" ;;
     esac
   done
   if ls /Applications/*.dmg >/dev/null 2>&1; then

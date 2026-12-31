@@ -186,7 +186,7 @@ if ! is_done media; then
       -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF -DSDL_TESTS=OFF
     run_logged sdl2-make cmake --build "$WORK/deps-src/sdl-build" -j "$JOBS"
     run_logged sdl2-install cmake --install "$WORK/deps-src/sdl-build"
-    have_sdl && ok "SDL2 $SDL2_VERSION（手把）" || die "SDL2 裝好了卻找不到 libSDL2-2.0.0.dylib"
+    have_sdl && ok "SDL2 ${SDL2_VERSION}（手把）" || die "SDL2 裝好了卻找不到 libSDL2-2.0.0.dylib"
   else
     echo "  ⚠️  沒有 cmake，略過手把支援（brew install cmake 可補上）"
   fi
@@ -495,8 +495,8 @@ SHA="$(shasum -a 256 "$TAR" | cut -d' ' -f1)"
   echo "from: crossover-sources-$CX_VERSION"
   echo "dxvk-macOS $DXVK_VERSION, dxmt $DXMT_VERSION, MoltenVK $MOLTENVK_VERSION"
   echo "msync: $MSYNC"
-  echo "影片（GStreamer $GST_VERSION）: $VIDEO"
-  echo "手把（SDL2 $SDL2_VERSION）: $CONTROLLER"
+  echo "影片（GStreamer ${GST_VERSION}）: $VIDEO"
+  echo "手把（SDL2 ${SDL2_VERSION}）: $CONTROLLER"
   echo "Libraries.tar.gz sha256=$SHA"
   echo "size: $(du -h "$TAR" | cut -f1)"
   echo

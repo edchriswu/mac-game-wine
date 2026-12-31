@@ -23,6 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # macOS 內建 bash 3.2 會把緊接在 $變數 後面的中文字當成變數名稱，先擋下來
+      - name: 檢查腳本
+        run: |
+          if perl -CSD -ne 'print "$ARGV:$.: $_" if /\$[A-Za-z_][A-Za-z0-9_]*[^\x00-\x7F]/; close ARGV if eof' scripts/*.sh dq3/*.sh build/*.sh install.sh | grep .; then
+            echo "::error::上面這幾行的變數要改成 \${變數} 寫法"; exit 1
+          fi
+          for f in scripts/*.sh dq3/*.sh build/*.sh install.sh; do bash -n "$f"; done
+
       - name: Rosetta
         run: |
           /usr/sbin/softwareupdate --install-rosetta --agree-to-license || true
