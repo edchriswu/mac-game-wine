@@ -122,8 +122,13 @@ for f in touched | set(copied.values()):
 bad = []
 for f in touched | set(copied.values()):
     for ref in deps(f):
-        if ref.startswith("/Library/Frameworks/GStreamer") or ref.startswith("@rpath/"):
+        if ref.startswith("/Library/Frameworks/GStreamer"):
             bad.append(f"{os.path.basename(f)} -> {ref}")
+        elif ref.startswith("@rpath/"):
+            # Wine 自己的（例如 ntdll.so）在 x86_64-unix 裡，用 @rpath 找是正常的
+            b = os.path.basename(ref)
+            if not any(os.path.exists(os.path.join(d, b)) for d in (UNIX, LIB)):
+                bad.append(f"{os.path.basename(f)} -> {ref}")
 if bad:
     print("\n".join(bad[:20]))
     sys.exit("✖ GStreamer 還有沒改好的路徑")
