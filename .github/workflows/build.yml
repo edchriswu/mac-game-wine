@@ -48,6 +48,21 @@ jobs:
             [ -d "$(brew --cellar)/$f" ] && brew link --overwrite -q "$f" 2>/dev/null || true
           done
           brew install -q bison mingw-w64 pkgconf
+          command -v cmake >/dev/null || brew install -q cmake
+
+      - name: GStreamer（影片播放）
+        run: |
+          source build/media.env
+          cd "$RUNNER_TEMP"
+          for p in "gstreamer-1.0-$GST_VERSION-universal.pkg" "gstreamer-1.0-devel-$GST_VERSION-universal.pkg"; do
+            curl -fsSL --retry 3 -o "$p" "$GST_BASE_URL/$p"
+            curl -fsSL --retry 3 -o "$p.sha256sum" "$GST_BASE_URL/$p.sha256sum"
+            want=$(awk '{print $1}' "$p.sha256sum"); got=$(shasum -a 256 "$p" | cut -d' ' -f1)
+            [ "$want" = "$got" ] || { echo "::error::$p sha256 對不上"; exit 1; }
+            echo "$p sha256=$got"
+            sudo installer -pkg "$p" -target /
+          done
+          ls "$GST_FW/lib/pkgconfig" | tr '\n' ' '
 
       - name: 工具快取（存起來）
         if: steps.toolcache.outputs.cache-hit != 'true'
@@ -82,6 +97,7 @@ jobs:
         env:
           BASE: ${{ runner.temp }}/mgw
           ENGINE_REV: ${{ github.run_number }}
+          REQUIRE_MEDIA: "1"
         run: bash scripts/build-engine.sh
 
       - name: 進度快取（存起來）

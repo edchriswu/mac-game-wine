@@ -6,7 +6,7 @@ xcode-select -p >/dev/null 2>&1 || need+=("Xcode 命令列工具（Apple）")
 /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null || need+=("Rosetta 2（Apple）")
 B="$(command -v brew || echo /opt/homebrew/bin/brew)"
 [ -x "$B" ] || need+=("Homebrew")
-for p in bison mingw-w64 pkgconf; do
+for p in bison mingw-w64 pkgconf cmake; do
   [ -x "$B" ] && "$B" list --versions "$p" >/dev/null 2>&1 && continue
   need+=("Homebrew 套件 $p")
 done
@@ -18,5 +18,5 @@ xcode-select -p >/dev/null 2>&1 || { xcode-select --install; echo "裝完 Xcode 
 /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null || softwareupdate --install-rosetta
 [ -x "$B" ] || /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 B="$(command -v brew || echo /opt/homebrew/bin/brew)"
-"$B" install bison mingw-w64 pkgconf
+"$B" install bison mingw-w64 pkgconf cmake
 echo "✔ 好了"

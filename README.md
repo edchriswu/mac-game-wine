@@ -29,6 +29,8 @@ DXVK / DXMT / MoltenVK ──┘
 - 🎨 DXVK-macOS 1.10.3（D3D11→Vulkan）、DXMT 0.80（D3D11→Metal）、MoltenVK 1.4.2
 - 🔤 freetype、🔒 gnutls（從原始碼編 x86_64，整包可搬，不靠 x86 版 Homebrew）
 - 🧩 wine-mono、wine-gecko（解開內建，每個 bottle 不用各裝一份）
+- 🎬 影片：GStreamer 1.28（含 FFmpeg 解碼），外掛跟著引擎走，遊戲開場動畫能播
+- 🎮 手把：SDL2 2.32，Xbox／PS／Switch 手把都認得
 - 🏷 版本號 26.3.N：比 Whisky 官方引擎（4.x）大，Whisky 不會把它換掉
 
 **沒有包含的**：CrossOver 的封閉部分（它的 app 介面、Apple 的 D3DMetal）。

@@ -5,7 +5,7 @@
 # 中途失敗可以直接再跑一次：做完的步驟會跳過。
 #
 #   bash scripts/build-engine.sh            # 全部做完
-#   STEP=wine bash scripts/build-engine.sh  # 從某一步重做（deps|source|wine|install|payload|package）
+#   STEP=wine bash scripts/build-engine.sh  # 從某一步重做（deps|media|source|wine|install|payload|package）
 #
 # 做法參考 LithMS/lith-wine（CrossOver 26.2 在 Apple Silicon 編過）與
 # dappermint/winecx-gptk（Whisky 引擎的資料夾格式）。
@@ -14,6 +14,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=../build/versions.env
 source "$ROOT/build/versions.env"
+# shellcheck source=../build/media.env
+source "$ROOT/build/media.env"
 
 BASE="${BASE:-$HOME/MacGameWine}"
 WORK="${WORK:-$BASE/work}"
@@ -39,7 +41,7 @@ done_mark() { touch "$WORK/.done-$1"; }
 is_done()   { [ -f "$WORK/.done-$1" ]; }
 
 # STEP=xxx：把 xxx 以及之後的步驟都重做
-ORDER="deps source wine install payload package"
+ORDER="deps media source wine install payload package"
 if [ -n "${STEP:-}" ]; then
   hit=0
   for s in $ORDER; do
@@ -167,6 +169,42 @@ if ! is_done deps; then
   done_mark deps
 fi
 
+# ---------------------------------------------------------------- 1b. 影片與手把
+have_gst() { [ -f "$GST_FW/lib/pkgconfig/gstreamer-1.0.pc" ] && [ -f "$GST_FW/lib/pkgconfig/libavcodec.pc" ]; }
+have_sdl() { [ -e "$DEPS/lib/libSDL2-2.0.0.dylib" ]; }
+if ! is_done media; then
+  say "1b 影片（GStreamer、FFmpeg）與手把（SDL2）"
+  # 換了影片／手把設定，Wine 要重新設定、重新編
+  rm -f "$WORK/.done-wine" "$WORK/.done-install"
+  if command -v cmake >/dev/null; then
+    fetch "$SDL2_URL" "SDL2-$SDL2_VERSION.tar.gz" "$SDL2_SHA256"
+    rm -rf "$WORK/deps-src/SDL2-$SDL2_VERSION" "$WORK/deps-src/sdl-build"; mkdir -p "$WORK/deps-src"
+    tar -xzf "$DL/SDL2-$SDL2_VERSION.tar.gz" -C "$WORK/deps-src"
+    run_logged sdl2-configure cmake -S "$WORK/deps-src/SDL2-$SDL2_VERSION" -B "$WORK/deps-src/sdl-build" \
+      -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+      -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOS_MIN" -DCMAKE_INSTALL_PREFIX="$DEPS" \
+      -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TEST=OFF -DSDL_TESTS=OFF
+    run_logged sdl2-make cmake --build "$WORK/deps-src/sdl-build" -j "$JOBS"
+    run_logged sdl2-install cmake --install "$WORK/deps-src/sdl-build"
+    have_sdl && ok "SDL2 $SDL2_VERSION（手把）" || die "SDL2 裝好了卻找不到 libSDL2-2.0.0.dylib"
+  else
+    echo "  ⚠️  沒有 cmake，略過手把支援（brew install cmake 可補上）"
+  fi
+  if have_gst; then
+    ok "GStreamer $(sed -n 's/^Version: //p' "$GST_FW/lib/pkgconfig/gstreamer-1.0.pc")（影片）"
+  else
+    echo "  ⚠️  沒有 GStreamer.framework（含開發檔），略過影片支援"
+  fi
+  cp "$INFO.sources" "$INFO.sources.keep"
+  done_mark media
+fi
+
+# 雲端編譯一定要有影片和手把（REQUIRE_MEDIA=1），少了就停，不要默默做出沒影片的引擎
+if [ "${REQUIRE_MEDIA:-0}" = 1 ]; then
+  have_gst || die "要求影片支援，但沒有 GStreamer.framework"
+  have_sdl || die "要求手把支援，但沒有 SDL2"
+fi
+
 # ---------------------------------------------------------------- 2. 原始碼
 if ! is_done source; then
   say "2/6 下載並解開 CrossOver $CX_VERSION 原始碼"
@@ -196,6 +234,14 @@ fi
 if ! is_done wine; then
   say "3/6 編 Wine（最久的一步：大約 30–90 分鐘）"
   rm -rf "$BUILD"; mkdir -p "$BUILD"
+  # GStreamer 外掛跟著引擎走：讓 winegstreamer 從自己的位置找 ../../gstreamer-1.0
+  if have_gst; then
+    bash "$ROOT/build/patch-gst-path.sh" "$WINESRC/dlls/winegstreamer/unixlib.c"
+  fi
+  MEDIA_FLAGS="--without-gstreamer --without-ffmpeg"
+  have_gst && MEDIA_FLAGS="--with-gstreamer --with-ffmpeg"
+  SDL_FLAGS="--without-sdl"
+  have_sdl && SDL_FLAGS="--with-sdl"
   (
     cd "$BUILD"
     x86_env
@@ -214,6 +260,14 @@ if ! is_done wine; then
     export FREETYPE_LIBS="-L$DEPS/lib -lfreetype"
     export GNUTLS_CFLAGS="-I$DEPS/include"
     export GNUTLS_LIBS="-L$DEPS/lib -lgnutls"
+    if have_gst; then
+      export PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig:$GST_FW/lib/pkgconfig"
+    fi
+    if have_sdl; then
+      export SDL2_CFLAGS="-I$DEPS/include/SDL2"
+      export SDL2_LIBS="-L$DEPS/lib -lSDL2"
+      export ac_cv_lib_soname_SDL2="libSDL2-2.0.0.dylib"
+    fi
     run_logged wine-configure "$WINESRC/configure" \
       --build=x86_64-apple-darwin \
       --prefix="$PREFIX" \
@@ -225,7 +279,7 @@ if ! is_done wine; then
       --without-sane --without-usb --without-v4l2 --without-pcap --without-capi \
       --without-opencl --without-cups --without-dbus --without-gphoto --without-gssapi \
       --without-krb5 --without-netapi --without-udev --without-inotify \
-      --without-gstreamer --without-ffmpeg --without-sdl --without-fontconfig
+      $MEDIA_FLAGS $SDL_FLAGS --without-fontconfig
   ) || exit 1
 
   # configure 找不到東西只會警告，這裡把關
@@ -235,6 +289,13 @@ if ! is_done wine; then
   grep -q '^#define SONAME_LIBGNUTLS'   "$H" || die "configure 沒找到 gnutls（連線加密會壞）"
   grep -q '^#define SONAME_LIBMOLTENVK' "$H" || die "configure 沒找到 MoltenVK（DXVK 會壞）"
   grep -Eq '^i386_CC *= *.+' "$BUILD/Makefile" || die "沒有 32 位元那半邊（Steam 會壞）"
+  if have_gst; then
+    grep -q '^#define HAVE_FFMPEG 1' "$H" || die "configure 沒找到 FFmpeg（影片會壞）"
+    grep -Eq '^GSTREAMER_LIBS *= *.+' "$BUILD/Makefile" || die "configure 沒找到 GStreamer（影片會壞）"
+  fi
+  if have_sdl; then
+    grep -q '^#define SONAME_LIBSDL2' "$H" || die "configure 沒找到 SDL2（手把會壞）"
+  fi
   ok "configure 檢查通過"
 
   run_logged wine-make make -C "$BUILD" -j"$JOBS"
@@ -364,6 +425,15 @@ for f in "$W"/lib/wine/x86_64-unix/*.so "$W/lib/wine/x86_64-unix/wine" "$W/bin/w
   fix_refs "$f" "@loader_path/../.."
   install_name_tool -add_rpath "@loader_path/../../" "$f" 2>/dev/null || true
 done
+# GStreamer／FFmpeg：外掛與函式庫帶進 Wine/lib，路徑改成相對的
+VIDEO=false
+if have_gst && [ -f "$W/lib/wine/x86_64-unix/winegstreamer.so" ]; then
+  python3 "$ROOT/build/bundle_gst.py" "$W" "$GST_FW" "$GST_PLUGINS" || die "GStreamer 打包失敗"
+  VIDEO=true
+fi
+CONTROLLER=false
+[ -e "$WL/libSDL2-2.0.0.dylib" ] && CONTROLLER=true
+
 # 改過的 Mach-O 都要重新簽名（臨時簽名），不然 macOS 不給載入
 find "$W" -type f \( -name '*.dylib' -o -name '*.so' -o -path '*/bin/*' -o -name wine \) -print0 \
   | while IFS= read -r -d '' f; do
@@ -372,7 +442,7 @@ find "$W" -type f \( -name '*.dylib' -o -name '*.so' -o -path '*/bin/*' -o -name
 
 # 檢查：不能再有指向編譯機器的絕對路徑
 bad=$(find "$W" -type f \( -name '*.dylib' -o -name '*.so' \) -print0 \
-  | xargs -0 otool -L 2>/dev/null | grep -E "^[[:space:]]+($WORK|/opt/homebrew|/usr/local/)" || true)
+  | xargs -0 otool -L 2>/dev/null | grep -E "^[[:space:]]+($WORK|/opt/homebrew|/usr/local/|/Library/Frameworks/GStreamer)" || true)
 [ -z "$bad" ] || { echo "$bad" | head; die "還有指向這台機器的路徑，整包搬走會壞"; }
 
 # msync（比較省 CPU 的同步方式）：原始碼有支援才打開
@@ -399,6 +469,8 @@ cat > "$L/WhiskyWineVersion.plist" <<PLIST
   <key>dxmtVersion</key><string>$DXMT_VERSION</string>
   <key>msyncCapable</key><$MSYNC/>
   <key>gptkCapable</key><false/>
+  <key>videoPlayback</key><$VIDEO/>
+  <key>controllerSupport</key><$CONTROLLER/>
   <key>builtFrom</key><string>crossover-sources-$CX_VERSION</string>
   <key>engineName</key><string>MacGameWine $V</string>
 </dict>
@@ -423,6 +495,8 @@ SHA="$(shasum -a 256 "$TAR" | cut -d' ' -f1)"
   echo "from: crossover-sources-$CX_VERSION"
   echo "dxvk-macOS $DXVK_VERSION, dxmt $DXMT_VERSION, MoltenVK $MOLTENVK_VERSION"
   echo "msync: $MSYNC"
+  echo "影片（GStreamer $GST_VERSION）: $VIDEO"
+  echo "手把（SDL2 $SDL2_VERSION）: $CONTROLLER"
   echo "Libraries.tar.gz sha256=$SHA"
   echo "size: $(du -h "$TAR" | cut -f1)"
   echo
