@@ -12,14 +12,24 @@ say() { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
 ok()  { printf '\033[1;32m✔ %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31m✖ %s\033[0m\n' "$*" >&2; exit 1; }
 
+# 找 Whisky.app：不管檔名叫什麼，只認 frankea 分支的 bundle id
+find_whisky_app() {
+  local app id
+  for app in /Applications/*.app "$HOME/Applications"/*.app /Applications/*/*.app; do
+    [ -d "$app" ] || continue
+    id="$(defaults read "$app/Contents/Info" CFBundleIdentifier 2>/dev/null || true)"
+    if [ "$id" = "$WHISKY_BUNDLE_ID" ]; then echo "$app"; return 0; fi
+  done
+  app="$(mdfind "kMDItemCFBundleIdentifier == '$WHISKY_BUNDLE_ID'" 2>/dev/null | grep '\.app$' | grep -v '^/Volumes/' | head -1 || true)"
+  [ -n "$app" ] && [ -d "$app" ] && { echo "$app"; return 0; }
+  return 1
+}
+
 find_whisky_cmd() {
   local app
-  for app in /Applications/Whisky.app "$HOME/Applications/Whisky.app"; do
-    if [ -x "$app/Contents/Resources/WhiskyCmd" ]; then
-      echo "$app/Contents/Resources/WhiskyCmd"; return 0
-    fi
-  done
-  return 1
+  app="$(find_whisky_app)" || return 1
+  [ -x "$app/Contents/Resources/WhiskyCmd" ] || return 1
+  echo "$app/Contents/Resources/WhiskyCmd"
 }
 
 # 找名字叫 $BOTTLE_NAME 的 bottle 資料夾
